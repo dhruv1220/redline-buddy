@@ -11,6 +11,15 @@ import sys
 from pathlib import Path
 
 from .compare import compare_contracts
+from .evals import (
+    EvalError,
+    load_suite,
+    render_markdown,
+    render_text,
+    result_to_dict,
+    run_builtin,
+    run_external,
+)
 from .html import render_batch_html_memo, render_compare_html, render_html_memo
 from .hygiene import (
     SEVERITY_RANK as HYGIENE_SEVERITY_RANK,
@@ -47,7 +56,7 @@ from .score import grade_worse_than, risk_grade, risk_score
 from .serve import cmd_serve
 from .suggest import auto_select_playbook, suggest_playbooks
 
-VERSION = "0.1.0"
+VERSION = "0.3.0"
 
 
 def _contract_files(directory: Path) -> list[Path]:
@@ -323,6 +332,42 @@ def _cmd_review_batch(contract_dir: Path, args: argparse.Namespace) -> int:
             for _, findings, error in results
         ):
             return 1
+    return 0
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    """Score a document agent against a golden eval suite.
+
+    ``--system builtin`` scores redline-buddy's own deterministic reviewer
+    (the regression baseline); ``--system FILE.json`` scores an external
+    agent's per-case findings. See docs/evals.md.
+    """
+    try:
+        suite = load_suite(args.suite)
+    except EvalError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if args.system == "builtin":
+            result = run_builtin(suite, ocr=args.ocr)
+        else:
+            result = run_external(suite, args.system)
+    except EvalError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(result_to_dict(result), indent=2))
+    elif args.format == "md":
+        print(render_markdown(result), end="")
+    else:
+        print(render_text(result))
+    if args.fail_below_score is not None and result.score_pct < args.fail_below_score:
+        return 1
+    if (
+        args.fail_below_pass_rate is not None
+        and result.pass_rate * 100 < args.fail_below_pass_rate
+    ):
+        return 1
     return 0
 
 
@@ -777,6 +822,52 @@ def build_parser() -> argparse.ArgumentParser:
         help="project root to scaffold into (default: current directory)",
     )
     new_playbook.set_defaults(func=cmd_new_playbook)
+
+    eval_cmd = sub.add_parser(
+        "eval",
+        help="score a document agent against a golden eval suite "
+        "(builtin reviewer, or an external agent's JSON output)",
+    )
+    eval_cmd.add_argument(
+        "suite", help="eval suite YAML file (e.g. evals/golden/contract-v1/suite.yaml)"
+    )
+    eval_cmd.add_argument(
+        "--system",
+        default="builtin",
+        metavar="BUILTIN|FILE.json",
+        help="system under test: 'builtin' for redline-buddy's own reviewer, "
+        "or a JSON file with another agent's per-case findings "
+        "(see docs/evals.md; default: builtin)",
+    )
+    eval_cmd.add_argument(
+        "--ocr",
+        action="store_true",
+        help="run scanned/image-only PDF pages through Tesseract OCR (builtin only)",
+    )
+    eval_cmd.add_argument(
+        "--format",
+        choices=("text", "json", "md"),
+        default="text",
+        help="output format: human-readable summary (default), machine-readable "
+        "JSON, or a Markdown failure report for sharing (default: text)",
+    )
+    eval_cmd.add_argument(
+        "--fail-below-score",
+        type=float,
+        default=None,
+        metavar="N",
+        help="exit 1 (fail) when the headline score (mean F1, 0–100) is below N — "
+        "for CI quality gates (default: never fail)",
+    )
+    eval_cmd.add_argument(
+        "--fail-below-pass-rate",
+        type=float,
+        default=None,
+        metavar="N",
+        help="exit 1 (fail) when the exact-match pass rate (0–100) is below N — "
+        "for CI quality gates (default: never fail)",
+    )
+    eval_cmd.set_defaults(func=cmd_eval)
 
     hygiene = sub.add_parser(
         "hygiene",
