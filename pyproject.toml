@@ -1,11 +1,11 @@
 [project]
 name = "redline-buddy"
-version = "0.2.0"
-description = "Local-first contract red-flag checker: paste in a vendor MSA, get a plain-language risk memo. No API keys, no data leaves your machine."
+version = "0.3.0"
+description = "Local-first evals + quality gates for document agents, with a contract red-flag checker as the first demo adapter. No API keys, no data leaves your machine."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Dhruv Arora" }]
-keywords = ["contracts", "legal-tech", "redlining", "playbook", "msa", "nda", "cli"]
+keywords = ["contracts", "legal-tech", "redlining", "playbook", "msa", "nda", "cli", "evals", "quality-gates", "agents", "golden-dataset"]
 requires-python = ">=3.10"
 dependencies = ["pyyaml>=6", "python-docx>=1.1", "pypdf>=6"]
 classifiers = [

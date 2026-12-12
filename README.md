@@ -1,5 +1,26 @@
 # redline-buddy
 
+**Local-first evals + quality gates for document agents.** Score any agent
+that reads, extracts from, or acts on documents — against golden datasets,
+with a failure report — and fail the build when the score drops. No data
+leaves your machine.
+
+```bash
+pip install redline-buddy
+redline eval evals/golden/contract-v1/suite.yaml                  # builtin baseline: 100/100
+redline eval evals/golden/contract-v1/suite.yaml --system outputs.json --format md
+redline eval evals/golden/contract-v1/suite.yaml --fail-below-score 80   # CI quality gate
+```
+
+Document agents are shipping faster than anyone can check them: quality is
+the #1 barrier to production, and most teams with agents in production run
+no evals at all. redline-buddy is the checking layer — a harness that grades
+an agent's output on documents with known-good answers, names exactly what
+it missed, and blocks a bad change before it ships. The contract reviewer
+below is the first demo adapter and the first golden dataset: 84 synthetic
+contracts with expected outcomes. See [docs/evals.md](docs/evals.md), and
+[docs/audit-offer.md](docs/audit-offer.md) for the free 1-week eval audit.
+
 **Local-first contract red-flag checker.** Paste in a vendor MSA, get a plain-language risk memo — with zero data leaving your machine.
 
 Founders sign vendor MSAs they haven't fully read — auto-renewals, uncapped
